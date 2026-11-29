@@ -19,6 +19,7 @@ import { Colors, Typography, Spacing, Radius, Shadows } from '../../constants/th
 import { mockParcels, getParcelStats } from '../../data/mockParcels';
 import { useAuth } from '../../context/AuthContext';
 import { useBooking } from '../../context/BookingContext';
+import { useAppData } from '../../context/AppDataContext';
 
 function getGreeting() {
   const h = new Date().getHours();
@@ -38,6 +39,7 @@ const QUICK_ACTIONS = [
 export default function HomeScreen() {
   const { user } = useAuth();
   const { getMergedParcel } = useBooking();
+  const { unreadCount } = useAppData();
   const firstName = user?.name?.split(' ')[0] ?? 'there';
   const mergedParcels = mockParcels.map(getMergedParcel);
   const stats = getParcelStats();
@@ -68,7 +70,7 @@ export default function HomeScreen() {
             onPress={() => router.push('/(tabs)/notifications')}
           >
             <Bell size={20} color={Colors.textPrimary} />
-            <View style={styles.unreadDot} />
+            {unreadCount > 0 && <View style={styles.unreadDot} />}
           </TouchableOpacity>
         </View>
 

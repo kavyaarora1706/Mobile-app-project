@@ -17,6 +17,7 @@ import { Colors, Typography, Spacing, Radius, Shadows } from '../../constants/th
 import { findParcelById } from '../../data/mockParcels';
 import { TIME_SLOTS } from '../../data/mockAvailability';
 import { useBooking } from '../../context/BookingContext';
+import { useAppData } from '../../context/AppDataContext';
 import { getSlotRecommendations } from '../../utils/recommendations';
 import { formatDate } from '../../utils/formatters';
 
@@ -36,6 +37,7 @@ export default function BookingScreen() {
     getBookingForParcel,
     getEffectiveSlotAvailability,
   } = useBooking();
+  const { addNotification } = useAppData();
   const existing = getBookingForParcel(parcelId);
 
   const [selectedDate, setSelectedDate] = useState(isReschedule ? (existing?.date ?? null) : null);
@@ -111,6 +113,13 @@ export default function BookingScreen() {
       Alert.alert('Booking Error', result.error);
       return;
     }
+
+    addNotification({
+      type: isReschedule ? 'booking_rescheduled' : 'booking_confirmed',
+      title: isReschedule ? 'Delivery Rescheduled' : 'Delivery Slot Confirmed',
+      message: `${parcel.description} (${parcel.trackingNumber}) scheduled for ${formatDate(selectedDate)} · ${selectedSlot.label} (Ref: ${result.booking.id}).`,
+      parcelId,
+    });
 
     router.replace({
       pathname: '/booking/success',

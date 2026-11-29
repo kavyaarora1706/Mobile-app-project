@@ -123,6 +123,34 @@ export function AuthProvider({ children }) {
     return { success: true };
   }
 
+  // ── updateProfile ─────────────────────────────────────────────────────────
+  async function updateProfile({ name, email, phone }) {
+    const trimmedName  = name?.trim() ?? '';
+    const trimmedEmail = email?.trim().toLowerCase() ?? '';
+    const trimmedPhone = phone?.trim() ?? '';
+
+    if (!trimmedName) {
+      return { success: false, error: 'Full name is required.' };
+    }
+    if (!validateEmail(trimmedEmail)) {
+      return { success: false, error: 'Please enter a valid email address.' };
+    }
+    if (!validatePhone(trimmedPhone)) {
+      return { success: false, error: 'Phone number must be 10 digits.' };
+    }
+
+    const updated = {
+      ...user,
+      name: trimmedName,
+      email: trimmedEmail,
+      phone: trimmedPhone,
+    };
+
+    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    setUser(updated);
+    return { success: true, user: updated };
+  }
+
   // ── logout ────────────────────────────────────────────────────────────────
   async function logout() {
     await AsyncStorage.removeItem(STORAGE_KEY);
@@ -130,7 +158,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, signup, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, signup, updateProfile, logout }}>
       {children}
     </AuthContext.Provider>
   );

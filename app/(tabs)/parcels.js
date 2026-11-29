@@ -10,7 +10,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { router } from 'expo-router';
-import { Package } from 'lucide-react-native';
+import { Package, History } from 'lucide-react-native';
 import ScreenContainer from '../../components/ScreenContainer';
 import ParcelCard from '../../components/ParcelCard';
 import SearchBar from '../../components/SearchBar';
@@ -73,10 +73,20 @@ export default function ParcelsScreen() {
     <ScreenContainer padded={false} style={styles.screen}>
       {/* Header */}
       <View style={styles.header}>
-        <Text style={styles.title}>My Parcels</Text>
-        <View style={styles.countBadge}>
-          <Text style={styles.countText}>{mockParcels.length}</Text>
+        <View style={styles.headerLeft}>
+          <Text style={styles.title}>My Parcels</Text>
+          <View style={styles.countBadge}>
+            <Text style={styles.countText}>{mockParcels.length}</Text>
+          </View>
         </View>
+        <TouchableOpacity
+          style={styles.historyBtn}
+          onPress={() => router.push('/history')}
+          activeOpacity={0.75}
+        >
+          <History size={15} color={Colors.primaryDark} />
+          <Text style={styles.historyText}>History</Text>
+        </TouchableOpacity>
       </View>
 
       {/* Search */}
@@ -146,10 +156,29 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.sm,
+    justifyContent: 'space-between',
     paddingHorizontal: Spacing.md,
     paddingTop: Spacing.md,
     paddingBottom: Spacing.sm,
+  },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  historyBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: Colors.primaryLight,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 6,
+    borderRadius: Radius.full,
+  },
+  historyText: {
+    fontSize: Typography.fontSizeXS,
+    fontWeight: Typography.fontWeightSemiBold,
+    color: Colors.primaryDark,
   },
   title: {
     fontSize: Typography.fontSizeXXL,
