@@ -1,7 +1,7 @@
 // components/CustomTextInput.js
 // Styled text input with optional Lucide icon, label, and error state.
 
-import { View, Text, TextInput, StyleSheet } from 'react-native';
+import { View, Text, TextInput, StyleSheet, TouchableOpacity } from 'react-native';
 import { useState } from 'react';
 import { Colors, Typography, Spacing, Radius } from '../constants/theme';
 
@@ -64,12 +64,9 @@ export default function CustomTextInput({
         />
 
         {RightIcon && (
-          <RightIcon
-            size={18}
-            color={Colors.textMuted}
-            onPress={onRightIconPress}
-            style={styles.rightIcon}
-          />
+          <TouchableOpacity onPress={onRightIconPress} activeOpacity={0.7} style={styles.rightIcon}>
+            <RightIcon size={18} color={Colors.textMuted} />
+          </TouchableOpacity>
         )}
       </View>
 
