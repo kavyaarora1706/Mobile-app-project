@@ -1,27 +1,31 @@
-import {
-  View,
-  Text,
-  StyleSheet,
-  Dimensions,
-  SafeAreaView,
-} from 'react-native';
-import { Colors, Typography, Spacing, Radius } from '../constants/theme';
+// app/index.js
+// Welcome / splash screen — entry point of the app.
 
-const { width, height } = Dimensions.get('window');
+import { View, Text, StyleSheet } from 'react-native';
+import { Package, MapPin, Bell } from 'lucide-react-native';
+import ScreenContainer from '../components/ScreenContainer';
+import { Colors, Typography, Spacing, Radius, Shadows } from '../constants/theme';
+
+// Feature highlight data — keeps the JSX clean
+const FEATURES = [
+  { Icon: MapPin, label: 'Real-time tracking' },
+  { Icon: Package, label: 'Flexible delivery slots' },
+  { Icon: Bell, label: 'Instant notifications' },
+];
 
 export default function WelcomeScreen() {
   return (
-    <SafeAreaView style={styles.container}>
-      {/* Top decorative accent */}
-      <View style={styles.accentBar} />
+    <ScreenContainer padded={false} style={styles.screen}>
+      {/* Top emerald accent strip */}
+      <View style={styles.accentStrip} />
 
       <View style={styles.content}>
         {/* Logo badge */}
         <View style={styles.logoBadge}>
-          <Text style={styles.logoIcon}>📦</Text>
+          <Package size={40} color={Colors.primary} />
         </View>
 
-        {/* Brand name */}
+        {/* Brand */}
         <Text style={styles.brandName}>DeliverEase</Text>
 
         {/* Tagline */}
@@ -29,141 +33,118 @@ export default function WelcomeScreen() {
           Deliveries on your terms.{'\n'}Fast, flexible and stress-free.
         </Text>
 
-        {/* Divider */}
+        {/* Green divider */}
         <View style={styles.divider} />
 
         {/* Feature pills */}
-        <View style={styles.pillRow}>
-          <View style={styles.pill}>
-            <Text style={styles.pillText}>📍 Real-time tracking</Text>
-          </View>
-          <View style={styles.pill}>
-            <Text style={styles.pillText}>🗓 Flexible slots</Text>
-          </View>
-          <View style={styles.pill}>
-            <Text style={styles.pillText}>🔔 Instant updates</Text>
-          </View>
+        <View style={styles.pillsContainer}>
+          {FEATURES.map(({ Icon, label }) => (
+            <View key={label} style={styles.pill}>
+              <Icon size={15} color={Colors.primary} />
+              <Text style={styles.pillText}>{label}</Text>
+            </View>
+          ))}
         </View>
       </View>
 
-      {/* Footer */}
-      <View style={styles.footer}>
-        <View style={styles.footerDot} />
-        <View style={[styles.footerDot, styles.footerDotActive]} />
-        <View style={styles.footerDot} />
+      {/* Bottom page indicator */}
+      <View style={styles.pageIndicator}>
+        <View style={styles.dot} />
+        <View style={[styles.dot, styles.dotActive]} />
+        <View style={styles.dot} />
       </View>
-    </SafeAreaView>
+    </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
+  screen: {
     backgroundColor: Colors.background,
   },
-
-  accentBar: {
-    height: 4,
+  accentStrip: {
+    height: 3,
+    width: '28%',
     backgroundColor: Colors.primary,
-    width: '30%',
-    alignSelf: 'center',
     borderRadius: Radius.full,
+    alignSelf: 'center',
     marginTop: Spacing.sm,
   },
-
   content: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: Spacing.xl,
   },
-
   logoBadge: {
-    width: 96,
-    height: 96,
-    borderRadius: Radius.xl,
+    width: 92,
+    height: 92,
+    borderRadius: Radius.xxl,
     backgroundColor: Colors.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: Spacing.lg,
+    ...Shadows.md,
     shadowColor: Colors.primary,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.2,
-    shadowRadius: 16,
-    elevation: 8,
+    shadowOpacity: 0.18,
   },
-
-  logoIcon: {
-    fontSize: 44,
-  },
-
   brandName: {
-    fontSize: Typography.fontSizeDisplay,
-    fontWeight: Typography.fontWeightBold,
+    fontSize: Typography.fontSizeHero,
+    fontWeight: Typography.fontWeightExtraBold,
     color: Colors.textPrimary,
-    letterSpacing: -0.5,
+    letterSpacing: -1,
     marginBottom: Spacing.sm,
   },
-
   tagline: {
     fontSize: Typography.fontSizeMD,
-    fontWeight: Typography.fontWeightRegular,
     color: Colors.textSecondary,
     textAlign: 'center',
-    lineHeight: 24,
+    lineHeight: Typography.lineHeightRelaxed,
     marginBottom: Spacing.xl,
+    fontWeight: Typography.fontWeightRegular,
   },
-
   divider: {
-    width: 40,
-    height: 2,
+    width: 36,
+    height: 2.5,
     backgroundColor: Colors.primary,
     borderRadius: Radius.full,
     marginBottom: Spacing.xl,
   },
-
-  pillRow: {
+  pillsContainer: {
     gap: Spacing.sm,
     alignItems: 'center',
   },
-
   pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
     backgroundColor: Colors.surface,
     borderRadius: Radius.full,
-    paddingVertical: Spacing.xs + 2,
+    paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.md,
     borderWidth: 1,
     borderColor: Colors.border,
-    shadowColor: Colors.shadow,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
+    ...Shadows.xs,
   },
-
   pillText: {
     fontSize: Typography.fontSizeSM,
     fontWeight: Typography.fontWeightMedium,
     color: Colors.textPrimary,
   },
-
-  footer: {
+  pageIndicator: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
     gap: Spacing.xs,
     paddingBottom: Spacing.xl,
   },
-
-  footerDot: {
+  dot: {
     width: 6,
     height: 6,
     borderRadius: Radius.full,
     backgroundColor: Colors.border,
   },
-
-  footerDotActive: {
-    width: 20,
+  dotActive: {
+    width: 22,
     backgroundColor: Colors.primary,
   },
 });

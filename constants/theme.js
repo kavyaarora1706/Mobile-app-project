@@ -1,45 +1,70 @@
-// DeliverEase Design System — Colors
+// constants/theme.js
+// DeliverEase Design System — single source of truth for all visual tokens.
+
+// ─── Colors ───────────────────────────────────────────────────────────────────
 export const Colors = {
   // Backgrounds
-  background: '#F7F5F2',      // Warm off-white
-  surface: '#FFFFFF',          // Card surface
+  background: '#F8F9F6',       // Warm off-white
+  surface: '#FFFFFF',           // Card / sheet surface
+  surfaceAlt: '#F0F4F0',        // Subtle alternate surface
 
   // Text
-  textPrimary: '#1C1C1E',      // Dark charcoal
-  textSecondary: '#6B6B6B',    // Medium grey
-  textMuted: '#A0A0A0',        // Light grey
+  textPrimary: '#202823',       // Dark charcoal
+  textSecondary: '#5A6360',     // Muted secondary
+  textMuted: '#9BA8A3',         // Placeholder / disabled
+  textInverse: '#FFFFFF',       // Text on dark/green backgrounds
 
-  // Accent
-  primary: '#10B981',          // Emerald green
-  primaryLight: '#D1FAE5',     // Soft emerald tint
-  primaryDark: '#059669',      // Deep emerald
+  // Brand — Emerald green
+  primary: '#16845B',           // Primary emerald
+  primaryLight: '#E8F5EE',      // Soft emerald tint (badge bg, highlights)
+  primaryDark: '#0F6044',       // Pressed / deeper emerald
+  primaryMid: '#1EA672',        // Mid-tone for gradients / hover
 
-  // Utility
-  border: '#E8E5E0',           // Subtle border
-  shadow: '#000000',           // For shadow colour
+  // Semantic
+  success: '#16845B',
+  warning: '#D97706',
+  warningLight: '#FEF3C7',
+  error: '#DC2626',
+  errorLight: '#FEE2E2',
+  info: '#2563EB',
+  infoLight: '#DBEAFE',
+
+  // UI chrome
+  border: '#E4EBE6',            // Subtle card borders
+  borderFocus: '#16845B',       // Input focus ring
+  shadow: '#0D1B14',            // Shadow colour (dark green-tinted)
+  divider: '#ECF0ED',           // Section dividers
   white: '#FFFFFF',
-  error: '#EF4444',
-  warning: '#F59E0B',
-  success: '#10B981',
+  black: '#000000',
+  overlay: 'rgba(32,40,35,0.4)',// Modal backdrop
 };
 
-// Typography scale
+// ─── Typography ───────────────────────────────────────────────────────────────
 export const Typography = {
+  // Font sizes
   fontSizeXS: 11,
   fontSizeSM: 13,
   fontSizeMD: 15,
   fontSizeLG: 17,
   fontSizeXL: 20,
   fontSizeXXL: 24,
-  fontSizeDisplay: 32,
+  fontSizeDisplay: 30,
+  fontSizeHero: 36,
 
+  // Font weights
   fontWeightRegular: '400',
   fontWeightMedium: '500',
   fontWeightSemiBold: '600',
   fontWeightBold: '700',
+  fontWeightExtraBold: '800',
+
+  // Line heights
+  lineHeightTight: 20,
+  lineHeightNormal: 24,
+  lineHeightRelaxed: 28,
 };
 
-// Spacing scale
+// ─── Spacing ──────────────────────────────────────────────────────────────────
 export const Spacing = {
   xs: 4,
   sm: 8,
@@ -47,13 +72,50 @@ export const Spacing = {
   lg: 24,
   xl: 32,
   xxl: 48,
+  xxxl: 64,
 };
 
-// Border radius
+// ─── Border Radius ────────────────────────────────────────────────────────────
 export const Radius = {
+  xs: 4,
   sm: 8,
   md: 12,
   lg: 16,
-  xl: 24,
+  xl: 20,
+  xxl: 28,
   full: 999,
+};
+
+// ─── Shadows ──────────────────────────────────────────────────────────────────
+// Use these in StyleSheet objects — spread with { ...Shadows.card }
+export const Shadows = {
+  none: {},
+  xs: {
+    shadowColor: '#0D1B14',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 1,
+  },
+  sm: {
+    shadowColor: '#0D1B14',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.07,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  md: {
+    shadowColor: '#0D1B14',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.10,
+    shadowRadius: 12,
+    elevation: 4,
+  },
+  lg: {
+    shadowColor: '#0D1B14',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.12,
+    shadowRadius: 20,
+    elevation: 8,
+  },
 };
