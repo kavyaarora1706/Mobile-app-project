@@ -53,7 +53,7 @@ function Card({ title, children, style }) {
 
 export default function ParcelDetailScreen() {
   const { id } = useLocalSearchParams();
-  const { getMergedParcel, getBookingForParcel } = useBooking();
+  const { getMergedParcel, getBookingForParcel, cancelBooking } = useBooking();
   const rawParcel = findParcelById(id);
   const parcel = getMergedParcel(rawParcel);
   const booking = getBookingForParcel(id);
@@ -79,11 +79,39 @@ export default function ParcelDetailScreen() {
   const isDelivered = parcel.status === 'Delivered';
 
   function handleSchedule() {
+    if (isDelivered) return;
     router.push(`/booking/${parcel.id}`);
   }
 
   function handleReschedule() {
+    if (isDelivered) return;
     router.push(`/booking/${parcel.id}?mode=reschedule`);
+  }
+
+  function handleCancelBooking() {
+    if (isDelivered || !booking) return;
+    Alert.alert(
+      'Cancel Delivery Slot',
+      `Are you sure you want to cancel booking ${booking.id} for ${formatDate(booking.date)} (${booking.slot.label})?`,
+      [
+        { text: 'Keep Booking', style: 'cancel' },
+        {
+          text: 'Cancel Booking',
+          style: 'destructive',
+          onPress: () => {
+            const res = cancelBooking(parcel.id);
+            if (res.success) {
+              Alert.alert(
+                'Booking Cancelled',
+                `Booking ${res.bookingRef} has been cancelled and your reserved slot has been released.`
+              );
+            } else {
+              Alert.alert('Unable to Cancel', res.error);
+            }
+          },
+        },
+      ]
+    );
   }
 
   return (
@@ -177,11 +205,22 @@ export default function ParcelDetailScreen() {
         {!isDelivered && (
           <View style={styles.actions}>
             {hasSlot ? (
-              <SecondaryButton
-                label="Reschedule Delivery"
-                onPress={handleReschedule}
-                variant="outline"
-              />
+              <>
+                <SecondaryButton
+                  label="Reschedule Delivery"
+                  onPress={handleReschedule}
+                  variant="outline"
+                />
+                {booking && (
+                  <TouchableOpacity
+                    style={styles.cancelBookingBtn}
+                    onPress={handleCancelBooking}
+                    activeOpacity={0.75}
+                  >
+                    <Text style={styles.cancelBookingText}>Cancel Booking</Text>
+                  </TouchableOpacity>
+                )}
+              </>
             ) : (
               <PrimaryButton
                 label="Book Delivery Slot"
@@ -370,6 +409,21 @@ const styles = StyleSheet.create({
   actions: {
     paddingHorizontal: Spacing.md,
     marginBottom: Spacing.md,
+    gap: Spacing.sm,
+  },
+  cancelBookingBtn: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: Spacing.sm + 4,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Colors.error,
+    backgroundColor: Colors.errorLight,
+  },
+  cancelBookingText: {
+    fontSize: Typography.fontSizeSM,
+    fontWeight: Typography.fontWeightSemiBold,
+    color: Colors.error,
   },
 
   // ── Not found ──────────────────────────────────────────────────────────────

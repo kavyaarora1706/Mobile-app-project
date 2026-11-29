@@ -1,5 +1,5 @@
 // app/booking/[parcelId].js
-// Delivery slot booking screen — step 1: date, step 2: time slot, step 3: confirm.
+// Delivery slot booking screen — date, rule-based smart recommendation, time slot, confirm.
 
 import { useState, useMemo } from 'react';
 import {
@@ -7,23 +7,35 @@ import {
   TouchableOpacity, Alert,
 } from 'react-native';
 import { useLocalSearchParams, router } from 'expo-router';
-import { ArrowLeft, CalendarDays, Clock } from 'lucide-react-native';
+import { ArrowLeft, CalendarDays, Clock, Info } from 'lucide-react-native';
 import ScreenContainer from '../../components/ScreenContainer';
 import CalendarPicker from '../../components/CalendarPicker';
 import SlotCard from '../../components/SlotCard';
+import RecommendationBanner from '../../components/RecommendationBanner';
 import PrimaryButton from '../../components/PrimaryButton';
 import { Colors, Typography, Spacing, Radius, Shadows } from '../../constants/theme';
 import { findParcelById } from '../../data/mockParcels';
-import { TIME_SLOTS, getSlotAvailability } from '../../data/mockAvailability';
+import { TIME_SLOTS } from '../../data/mockAvailability';
 import { useBooking } from '../../context/BookingContext';
+import { getSlotRecommendations } from '../../utils/recommendations';
 import { formatDate } from '../../utils/formatters';
+
+const PREFERENCES = ['Morning', 'Afternoon', 'Evening'];
 
 export default function BookingScreen() {
   const { parcelId, mode } = useLocalSearchParams();
   const isReschedule = mode === 'reschedule';
 
   const parcel = findParcelById(parcelId);
-  const { bookSlot, rescheduleSlot, getBookingForParcel } = useBooking();
+  const {
+    bookings,
+    preferredCategory,
+    setPreferredCategory,
+    bookSlot,
+    rescheduleSlot,
+    getBookingForParcel,
+    getEffectiveSlotAvailability,
+  } = useBooking();
   const existing = getBookingForParcel(parcelId);
 
   const [selectedDate, setSelectedDate] = useState(isReschedule ? (existing?.date ?? null) : null);
@@ -35,18 +47,35 @@ export default function BookingScreen() {
   const [loading, setLoading] = useState(false);
 
   const slotAvail = useMemo(
-    () => (selectedDate ? getSlotAvailability(selectedDate) : null),
-    [selectedDate]
+    () =>
+      selectedDate
+        ? getEffectiveSlotAvailability(selectedDate, isReschedule ? parcelId : null)
+        : null,
+    [selectedDate, isReschedule, parcelId, getEffectiveSlotAvailability]
   );
 
-  if (!parcel) {
+  const { recommended } = useMemo(
+    () =>
+      getSlotRecommendations({
+        dateKey: selectedDate,
+        preferredCategory,
+        slotAvailability: slotAvail ?? {},
+        existingBookings: bookings,
+        currentParcelId: parcelId,
+      }),
+    [selectedDate, preferredCategory, slotAvail, bookings, parcelId]
+  );
+
+  if (!parcel || parcel.status === 'Delivered') {
     return (
       <ScreenContainer padded>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
           <ArrowLeft size={22} color={Colors.textPrimary} />
         </TouchableOpacity>
-        <Text style={{ color: Colors.textSecondary, marginTop: 32, textAlign: 'center' }}>
-          Parcel not found.
+        <Text style={styles.blockedText}>
+          {!parcel
+            ? 'Parcel not found.'
+            : 'This parcel has already been delivered and cannot be scheduled or rescheduled.'}
         </Text>
       </ScreenContainer>
     );
@@ -64,7 +93,7 @@ export default function BookingScreen() {
     }
 
     setLoading(true);
-    await new Promise((r) => setTimeout(r, 500)); // brief UX delay
+    await new Promise((r) => setTimeout(r, 400));
 
     const slotPayload = {
       id:       selectedSlot.id,
@@ -122,6 +151,19 @@ export default function BookingScreen() {
           <Text style={styles.stripValue}>{parcel.trackingNumber}</Text>
         </View>
 
+        {/* Current booking banner when rescheduling */}
+        {isReschedule && existing && (
+          <View style={styles.currentBookingCard}>
+            <View style={styles.currentHead}>
+              <Info size={15} color={Colors.primaryDark} />
+              <Text style={styles.currentTitle}>Current Booking ({existing.id})</Text>
+            </View>
+            <Text style={styles.currentValue}>
+              {formatDate(existing.date)} · {existing.slot.label}
+            </Text>
+          </View>
+        )}
+
         {/* ── STEP 1: Date ── */}
         <View style={styles.section}>
           <View style={styles.stepHead}>
@@ -132,7 +174,7 @@ export default function BookingScreen() {
           <CalendarPicker selectedDate={selectedDate} onSelectDate={handleDateSelect} />
         </View>
 
-        {/* ── STEP 2: Time slot ── */}
+        {/* ── STEP 2: Time slot + Smart Recommendation ── */}
         <View style={styles.section}>
           <View style={styles.stepHead}>
             <View style={[styles.stepBadge, !selectedDate && styles.stepBadgeDim]}>
@@ -144,15 +186,45 @@ export default function BookingScreen() {
             </Text>
           </View>
 
+          {/* Preferred time-of-day selector */}
+          <Text style={styles.prefLabel}>Preferred delivery time</Text>
+          <View style={styles.prefRow}>
+            {PREFERENCES.map((pref) => {
+              const active = preferredCategory === pref;
+              return (
+                <TouchableOpacity
+                  key={pref}
+                  style={[styles.prefChip, active && styles.prefChipActive]}
+                  onPress={() => setPreferredCategory(pref)}
+                  activeOpacity={0.75}
+                >
+                  <Text style={[styles.prefText, active && styles.prefTextActive]}>
+                    {pref}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
           {!selectedDate ? (
             <View style={styles.slotPlaceholder}>
               <Text style={styles.slotPlaceholderText}>
-                Select a date above to see available slots
+                Select a date above to see smart recommendations & available slots
               </Text>
             </View>
           ) : (
             <>
               <Text style={styles.slotsForLabel}>Slots for {formatDate(selectedDate)}</Text>
+
+              {/* Rule-based recommendation banner */}
+              <RecommendationBanner
+                recommendation={recommended}
+                isSelected={selectedSlot?.id === recommended?.slot?.id}
+                onSelect={setSelectedSlot}
+              />
+
+              {/* All slots */}
+              <Text style={styles.allSlotsLabel}>All Time Slots</Text>
               {TIME_SLOTS.map((slot) => (
                 <SlotCard
                   key={slot.id}
@@ -169,7 +241,9 @@ export default function BookingScreen() {
         {/* ── Booking summary ── */}
         {selectedDate && selectedSlot && (
           <View style={styles.summaryCard}>
-            <Text style={styles.summaryTitle}>Booking Summary</Text>
+            <Text style={styles.summaryTitle}>
+              {isReschedule ? 'Updated Booking Summary' : 'Booking Summary'}
+            </Text>
             <SummaryRow label="Parcel"    value={parcel.description} />
             <SummaryRow label="Date"      value={formatDate(selectedDate)} />
             <SummaryRow label="Time"      value={selectedSlot.label} />
@@ -205,6 +279,13 @@ function SummaryRow({ label, value, last }) {
 
 const styles = StyleSheet.create({
   screen: { backgroundColor: Colors.background },
+  blockedText: {
+    color: Colors.textSecondary,
+    marginTop: 32,
+    textAlign: 'center',
+    fontSize: Typography.fontSizeMD,
+    lineHeight: Typography.lineHeightNormal,
+  },
 
   header: {
     flexDirection: 'row', alignItems: 'center', gap: Spacing.md,
@@ -233,6 +314,32 @@ const styles = StyleSheet.create({
   stripLabel: { fontSize: Typography.fontSizeXS, color: Colors.primaryDark, fontWeight: Typography.fontWeightMedium },
   stripValue: { fontSize: Typography.fontSizeXS, fontWeight: Typography.fontWeightBold, color: Colors.primaryDark, letterSpacing: 0.5 },
 
+  currentBookingCard: {
+    marginHorizontal: Spacing.md,
+    marginBottom: Spacing.md,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.primary,
+    padding: Spacing.md,
+  },
+  currentHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 4,
+  },
+  currentTitle: {
+    fontSize: Typography.fontSizeXS,
+    fontWeight: Typography.fontWeightBold,
+    color: Colors.primaryDark,
+  },
+  currentValue: {
+    fontSize: Typography.fontSizeSM,
+    fontWeight: Typography.fontWeightSemiBold,
+    color: Colors.textPrimary,
+  },
+
   section:    { paddingHorizontal: Spacing.md, marginBottom: Spacing.lg },
   stepHead:   { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginBottom: Spacing.md },
   stepBadge:  { width: 24, height: 24, borderRadius: Radius.full, backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center' },
@@ -241,6 +348,39 @@ const styles = StyleSheet.create({
   stepTitle:  { fontSize: Typography.fontSizeMD, fontWeight: Typography.fontWeightSemiBold, color: Colors.textPrimary },
   stepTitleDim: { color: Colors.textMuted },
 
+  prefLabel: {
+    fontSize: Typography.fontSizeXS,
+    color: Colors.textSecondary,
+    fontWeight: Typography.fontWeightMedium,
+    marginBottom: Spacing.xs,
+  },
+  prefRow: {
+    flexDirection: 'row',
+    gap: Spacing.xs,
+    marginBottom: Spacing.md,
+  },
+  prefChip: {
+    flex: 1,
+    paddingVertical: Spacing.xs + 2,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    alignItems: 'center',
+  },
+  prefChipActive: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  prefText: {
+    fontSize: Typography.fontSizeXS,
+    fontWeight: Typography.fontWeightSemiBold,
+    color: Colors.textSecondary,
+  },
+  prefTextActive: {
+    color: Colors.white,
+  },
+
   slotPlaceholder: {
     backgroundColor: Colors.surfaceAlt, borderRadius: Radius.md,
     padding: Spacing.lg, alignItems: 'center',
@@ -248,6 +388,7 @@ const styles = StyleSheet.create({
   },
   slotPlaceholderText: { fontSize: Typography.fontSizeSM, color: Colors.textMuted, textAlign: 'center' },
   slotsForLabel: { fontSize: Typography.fontSizeSM, color: Colors.textSecondary, fontWeight: Typography.fontWeightMedium, marginBottom: Spacing.sm },
+  allSlotsLabel: { fontSize: Typography.fontSizeXS, color: Colors.textMuted, fontWeight: Typography.fontWeightSemiBold, marginBottom: Spacing.xs, textTransform: 'uppercase', letterSpacing: 0.5 },
 
   summaryCard: {
     marginHorizontal: Spacing.md, marginBottom: Spacing.md,
