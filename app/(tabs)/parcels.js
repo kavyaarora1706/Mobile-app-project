@@ -15,7 +15,6 @@ import ScreenContainer from '../../components/ScreenContainer';
 import ParcelCard from '../../components/ParcelCard';
 import SearchBar from '../../components/SearchBar';
 import { Colors, Typography, Spacing, Radius, Shadows } from '../../constants/theme';
-import { mockParcels } from '../../data/mockParcels';
 import { useBooking } from '../../context/BookingContext';
 
 const FILTERS = ['All', 'In Transit', 'Out for Delivery', 'Delivered'];
@@ -39,13 +38,13 @@ function EmptyState({ query, filter }) {
 }
 
 export default function ParcelsScreen() {
-  const { getMergedParcel } = useBooking();
+  const { parcels, getMergedParcel } = useBooking();
   const [search, setSearch] = useState('');
   const [activeFilter, setActiveFilter] = useState('All');
 
   const mergedParcels = useMemo(
-    () => mockParcels.map(getMergedParcel),
-    [getMergedParcel]
+    () => parcels.map(getMergedParcel),
+    [parcels, getMergedParcel]
   );
 
   const filtered = useMemo(() => {
@@ -76,7 +75,7 @@ export default function ParcelsScreen() {
         <View style={styles.headerLeft}>
           <Text style={styles.title}>My Parcels</Text>
           <View style={styles.countBadge}>
-            <Text style={styles.countText}>{mockParcels.length}</Text>
+            <Text style={styles.countText}>{parcels.length}</Text>
           </View>
         </View>
         <TouchableOpacity

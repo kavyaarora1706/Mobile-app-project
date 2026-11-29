@@ -1,23 +1,8 @@
 // context/AuthContext.js
-// Mock authentication — no backend yet.
-// Stores the logged-in user in AsyncStorage so session persists across reloads.
+// Supabase Authentication — signup, login, logout, persistent session & profile retrieval.
 
-import { createContext, useContext, useState, useEffect } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-
-const STORAGE_KEY = '@deliverease_user';
-
-// ─── Mock user database ──────────────────────────────────────────────────────
-// Pre-seeded account for quick testing
-const MOCK_USERS = [
-  {
-    id: 'u1',
-    name: 'Kavya Arora',
-    email: 'kavya@test.com',
-    phone: '9876543210',
-    password: 'password123',
-  },
-];
+import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { supabase, isSupabaseConfigured } from '../services/supabase';
 
 // ─── Validation helpers ───────────────────────────────────────────────────────
 export function validateEmail(email) {
@@ -32,69 +17,155 @@ export function validatePassword(password) {
   return password.length >= 6;
 }
 
-// ─── Context ──────────────────────────────────────────────────────────────────
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);       // null = not logged in
-  const [loading, setLoading] = useState(true); // true while restoring session
+  const [user, setUser]       = useState(null);
+  const [loading, setLoading] = useState(true);
 
-  // Restore session on mount
-  useEffect(() => {
-    (async () => {
-      try {
-        const stored = await AsyncStorage.getItem(STORAGE_KEY);
-        if (stored) {
-          setUser(JSON.parse(stored));
-        }
-      } catch (_) {
-        // ignore read errors — user stays logged out
-      } finally {
-        setLoading(false);
-      }
-    })();
+  const fetchAndSetProfile = useCallback(async (authUser) => {
+    if (!authUser) {
+      setUser(null);
+      return null;
+    }
+
+    const { data: profile, error } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', authUser.id)
+      .maybeSingle();
+
+    if (error) {
+      console.warn('[AuthContext] profile fetch error:', error.message);
+    }
+
+    // Ensure profile exists if trigger didn't run or user was created earlier
+    let resolved = profile;
+    if (!resolved) {
+      const fallback = {
+        id: authUser.id,
+        full_name: authUser.user_metadata?.full_name || authUser.email?.split('@')[0] || 'User',
+        email: authUser.email || '',
+        phone: authUser.user_metadata?.phone || '9876543210',
+      };
+      const { data: inserted } = await supabase
+        .from('profiles')
+        .upsert(fallback, { onConflict: 'id' })
+        .select()
+        .maybeSingle();
+      resolved = inserted || fallback;
+    }
+
+    // Seed demo parcels/addresses/notifications if user has 0 parcels
+    await supabase.rpc('seed_demo_data_for_user').catch(() => {});
+
+    const mergedUser = {
+      id: authUser.id,
+      name: resolved.full_name,
+      email: resolved.email || authUser.email,
+      phone: resolved.phone,
+      preferredSlotCategory: resolved.preferred_slot_category || 'Morning',
+      notificationPreferences: resolved.notification_preferences || null,
+    };
+
+    setUser(mergedUser);
+    return mergedUser;
   }, []);
+
+  // Restore session & subscribe to auth state changes
+  useEffect(() => {
+    if (!isSupabaseConfigured) {
+      setLoading(false);
+      return;
+    }
+
+    let mounted = true;
+
+    supabase.auth
+      .getSession()
+      .then(async ({ data: { session } }) => {
+        if (!mounted) return;
+        if (session?.user) {
+          await fetchAndSetProfile(session.user);
+        } else {
+          setUser(null);
+        }
+      })
+      .finally(() => {
+        if (mounted) setLoading(false);
+      });
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      async (_event, session) => {
+        if (!mounted) return;
+        if (session?.user) {
+          await fetchAndSetProfile(session.user);
+        } else {
+          setUser(null);
+        }
+      }
+    );
+
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
+  }, [fetchAndSetProfile]);
 
   // ── login ─────────────────────────────────────────────────────────────────
   async function login(email, password) {
-    const trimmedEmail = email.trim().toLowerCase();
+    if (!isSupabaseConfigured) {
+      return {
+        success: false,
+        error: 'Supabase is not configured. Add EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY to .env.',
+      };
+    }
 
+    const trimmedEmail = email.trim().toLowerCase();
     if (!validateEmail(trimmedEmail)) {
       return { success: false, error: 'Please enter a valid email address.' };
     }
     if (!password) {
-      return { success: false, error: 'Password is required.' };
+      return { success: false, error: 'Please enter your password.' };
     }
 
-    const found = MOCK_USERS.find(
-      (u) => u.email.toLowerCase() === trimmedEmail && u.password === password
-    );
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: trimmedEmail,
+      password,
+    });
 
-    if (!found) {
-      return { success: false, error: 'Incorrect email or password.' };
+    if (error) {
+      return { success: false, error: error.message };
     }
 
-    // Strip password before storing
-    const { password: _pw, ...safeUser } = found;
-    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(safeUser));
-    setUser(safeUser);
+    if (data?.user) {
+      await fetchAndSetProfile(data.user);
+    }
+
     return { success: true };
   }
 
   // ── signup ────────────────────────────────────────────────────────────────
-  async function signup(name, email, phone, password, confirmPassword) {
+  async function signup(fullName, email, phone, password, confirmPassword) {
+    if (!isSupabaseConfigured) {
+      return {
+        success: false,
+        error: 'Supabase is not configured. Add EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY to .env.',
+      };
+    }
+
+    const trimmedName  = fullName.trim();
     const trimmedEmail = email.trim().toLowerCase();
-    const trimmedName  = name.trim();
     const trimmedPhone = phone.trim();
 
-    if (trimmedName.length < 2) {
-      return { success: false, error: 'Full name must be at least 2 characters.' };
+    if (!trimmedName) {
+      return { success: false, error: 'Full name is required.' };
     }
     if (!validateEmail(trimmedEmail)) {
       return { success: false, error: 'Please enter a valid email address.' };
     }
     if (!validatePhone(trimmedPhone)) {
-      return { success: false, error: 'Phone number must be exactly 10 digits.' };
+      return { success: false, error: 'Phone number must be 10 digits.' };
     }
     if (!validatePassword(password)) {
       return { success: false, error: 'Password must be at least 6 characters.' };
@@ -103,28 +174,38 @@ export function AuthProvider({ children }) {
       return { success: false, error: 'Passwords do not match.' };
     }
 
-    const exists = MOCK_USERS.find((u) => u.email.toLowerCase() === trimmedEmail);
-    if (exists) {
-      return { success: false, error: 'An account with this email already exists.' };
+    const { data, error } = await supabase.auth.signUp({
+      email: trimmedEmail,
+      password,
+      options: {
+        data: {
+          full_name: trimmedName,
+          phone: trimmedPhone,
+        },
+      },
+    });
+
+    if (error) {
+      return { success: false, error: error.message };
     }
 
-    const newUser = {
-      id: `u${Date.now()}`,
-      name: trimmedName,
-      email: trimmedEmail,
-      phone: trimmedPhone,
+    if (data?.user && data?.session) {
+      await fetchAndSetProfile(data.user);
+      return { success: true };
+    }
+
+    // If email confirmation is enabled in Supabase project settings
+    return {
+      success: true,
+      requiresConfirmation: true,
+      message: 'Account created! Please check your email to confirm your account, then log in.',
     };
-
-    // Add to in-memory store (session only — resets on full app reload in mock)
-    MOCK_USERS.push({ ...newUser, password });
-
-    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(newUser));
-    setUser(newUser);
-    return { success: true };
   }
 
   // ── updateProfile ─────────────────────────────────────────────────────────
   async function updateProfile({ name, email, phone }) {
+    if (!user) return { success: false, error: 'Not authenticated.' };
+
     const trimmedName  = name?.trim() ?? '';
     const trimmedEmail = email?.trim().toLowerCase() ?? '';
     const trimmedPhone = phone?.trim() ?? '';
@@ -139,21 +220,32 @@ export function AuthProvider({ children }) {
       return { success: false, error: 'Phone number must be 10 digits.' };
     }
 
+    const { error } = await supabase
+      .from('profiles')
+      .update({
+        full_name: trimmedName,
+        email: trimmedEmail,
+        phone: trimmedPhone,
+      })
+      .eq('id', user.id);
+
+    if (error) {
+      return { success: false, error: error.message };
+    }
+
     const updated = {
       ...user,
       name: trimmedName,
       email: trimmedEmail,
       phone: trimmedPhone,
     };
-
-    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
     setUser(updated);
     return { success: true, user: updated };
   }
 
   // ── logout ────────────────────────────────────────────────────────────────
   async function logout() {
-    await AsyncStorage.removeItem(STORAGE_KEY);
+    await supabase.auth.signOut();
     setUser(null);
   }
 
@@ -164,7 +256,6 @@ export function AuthProvider({ children }) {
   );
 }
 
-// ─── Hook ─────────────────────────────────────────────────────────────────────
 export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) {

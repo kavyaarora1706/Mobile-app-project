@@ -7,18 +7,17 @@ import { router } from 'expo-router';
 import { ArrowLeft, Package, Calendar, ChevronRight, History } from 'lucide-react-native';
 import ScreenContainer from '../../components/ScreenContainer';
 import { Colors, Typography, Spacing, Radius, Shadows } from '../../constants/theme';
-import { mockParcels, findParcelById } from '../../data/mockParcels';
 import { useBooking } from '../../context/BookingContext';
 import { formatDate } from '../../utils/formatters';
 
 const FILTERS = ['All', 'Delivered', 'Cancelled'];
 
 export default function DeliveryHistoryScreen() {
-  const { bookings } = useBooking();
+  const { parcels, bookings, findParcelById } = useBooking();
   const [filter, setFilter] = useState('All');
 
   const historyItems = useMemo(() => {
-    const delivered = mockParcels
+    const delivered = parcels
       .filter((p) => p.status === 'Delivered')
       .map((p) => ({
         key: `del_${p.id}`,
@@ -50,7 +49,7 @@ export default function DeliveryHistoryScreen() {
     const combined = [...delivered, ...cancelled];
     if (filter === 'All') return combined;
     return combined.filter((item) => item.status === filter);
-  }, [bookings, filter]);
+  }, [parcels, bookings, filter, findParcelById]);
 
   return (
     <ScreenContainer padded={false} style={styles.screen}>

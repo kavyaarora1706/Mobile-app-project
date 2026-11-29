@@ -1,10 +1,10 @@
 // app/booking/[parcelId].js
 // Delivery slot booking screen — date, rule-based smart recommendation, time slot, confirm.
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import {
   View, Text, StyleSheet, ScrollView,
-  TouchableOpacity, Alert,
+  TouchableOpacity, Alert, ActivityIndicator,
 } from 'react-native';
 import { useLocalSearchParams, router } from 'expo-router';
 import { ArrowLeft, CalendarDays, Clock, Info } from 'lucide-react-native';
@@ -14,8 +14,6 @@ import SlotCard from '../../components/SlotCard';
 import RecommendationBanner from '../../components/RecommendationBanner';
 import PrimaryButton from '../../components/PrimaryButton';
 import { Colors, Typography, Spacing, Radius, Shadows } from '../../constants/theme';
-import { findParcelById } from '../../data/mockParcels';
-import { TIME_SLOTS } from '../../data/mockAvailability';
 import { useBooking } from '../../context/BookingContext';
 import { useAppData } from '../../context/AppDataContext';
 import { getSlotRecommendations } from '../../utils/recommendations';
@@ -27,45 +25,64 @@ export default function BookingScreen() {
   const { parcelId, mode } = useLocalSearchParams();
   const isReschedule = mode === 'reschedule';
 
-  const parcel = findParcelById(parcelId);
   const {
+    slots,
     bookings,
     preferredCategory,
     setPreferredCategory,
+    findParcelById,
+    loadSlotAvailability,
     bookSlot,
     rescheduleSlot,
     getBookingForParcel,
-    getEffectiveSlotAvailability,
   } = useBooking();
-  const { addNotification } = useAppData();
+  const { refreshNotifications } = useAppData();
+  const parcel = findParcelById(parcelId);
   const existing = getBookingForParcel(parcelId);
 
   const [selectedDate, setSelectedDate] = useState(isReschedule ? (existing?.date ?? null) : null);
   const [selectedSlot, setSelectedSlot] = useState(
     isReschedule && existing
-      ? TIME_SLOTS.find((s) => s.id === existing.slot.id) ?? null
+      ? slots.find((s) => s.id === existing.slot.id) ?? null
       : null
   );
-  const [loading, setLoading] = useState(false);
+  const [slotAvail, setSlotAvail]       = useState({});
+  const [loadingSlots, setLoadingSlots] = useState(false);
+  const [loading, setLoading]           = useState(false);
 
-  const slotAvail = useMemo(
-    () =>
-      selectedDate
-        ? getEffectiveSlotAvailability(selectedDate, isReschedule ? parcelId : null)
-        : null,
-    [selectedDate, isReschedule, parcelId, getEffectiveSlotAvailability]
-  );
+  useEffect(() => {
+    let active = true;
+    if (!selectedDate) {
+      setSlotAvail({});
+      return;
+    }
+    setLoadingSlots(true);
+    loadSlotAvailability(selectedDate, isReschedule ? parcelId : null)
+      .then((avail) => {
+        if (active) setSlotAvail(avail || {});
+      })
+      .catch(() => {
+        if (active) setSlotAvail({});
+      })
+      .finally(() => {
+        if (active) setLoadingSlots(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedDate, isReschedule, parcelId, loadSlotAvailability]);
 
   const { recommended } = useMemo(
     () =>
       getSlotRecommendations({
         dateKey: selectedDate,
         preferredCategory,
-        slotAvailability: slotAvail ?? {},
+        slotAvailability: slotAvail,
         existingBookings: bookings,
         currentParcelId: parcelId,
+        slots,
       }),
-    [selectedDate, preferredCategory, slotAvail, bookings, parcelId]
+    [selectedDate, preferredCategory, slotAvail, bookings, parcelId, slots]
   );
 
   if (!parcel || parcel.status === 'Delivered') {
@@ -95,7 +112,6 @@ export default function BookingScreen() {
     }
 
     setLoading(true);
-    await new Promise((r) => setTimeout(r, 400));
 
     const slotPayload = {
       id:       selectedSlot.id,
@@ -104,8 +120,12 @@ export default function BookingScreen() {
     };
 
     const result = isReschedule
-      ? rescheduleSlot(parcelId, selectedDate, slotPayload)
-      : bookSlot(parcelId, selectedDate, slotPayload);
+      ? await rescheduleSlot(parcelId, selectedDate, slotPayload)
+      : await bookSlot(parcelId, selectedDate, slotPayload);
+
+    if (result.success) {
+      await refreshNotifications();
+    }
 
     setLoading(false);
 
@@ -113,13 +133,6 @@ export default function BookingScreen() {
       Alert.alert('Booking Error', result.error);
       return;
     }
-
-    addNotification({
-      type: isReschedule ? 'booking_rescheduled' : 'booking_confirmed',
-      title: isReschedule ? 'Delivery Rescheduled' : 'Delivery Slot Confirmed',
-      message: `${parcel.description} (${parcel.trackingNumber}) scheduled for ${formatDate(selectedDate)} · ${selectedSlot.label} (Ref: ${result.booking.id}).`,
-      parcelId,
-    });
 
     router.replace({
       pathname: '/booking/success',
@@ -234,15 +247,19 @@ export default function BookingScreen() {
 
               {/* All slots */}
               <Text style={styles.allSlotsLabel}>All Time Slots</Text>
-              {TIME_SLOTS.map((slot) => (
-                <SlotCard
-                  key={slot.id}
-                  slot={slot}
-                  remainingCapacity={slotAvail?.[slot.id] ?? slot.capacity}
-                  isSelected={selectedSlot?.id === slot.id}
-                  onSelect={setSelectedSlot}
-                />
-              ))}
+              {loadingSlots ? (
+                <ActivityIndicator color={Colors.primary} style={{ marginVertical: Spacing.md }} />
+              ) : (
+                slots.map((slot) => (
+                  <SlotCard
+                    key={slot.id}
+                    slot={slot}
+                    remainingCapacity={slotAvail?.[slot.id] ?? slot.capacity}
+                    isSelected={selectedSlot?.id === slot.id}
+                    onSelect={setSelectedSlot}
+                  />
+                ))
+              )}
             </>
           )}
         </View>

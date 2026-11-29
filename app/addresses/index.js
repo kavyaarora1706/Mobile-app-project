@@ -78,7 +78,7 @@ export default function AddressesScreen() {
     return Object.keys(e).length === 0;
   }
 
-  function handleSave() {
+  async function handleSave() {
     if (!validate()) return;
     const payload = {
       fullName:    form.fullName.trim(),
@@ -92,12 +92,16 @@ export default function AddressesScreen() {
       isDefault:   form.isDefault,
     };
 
-    if (editingId) {
-      updateAddress(editingId, payload);
-    } else {
-      addAddress(payload);
+    try {
+      if (editingId) {
+        await updateAddress(editingId, payload);
+      } else {
+        await addAddress(payload);
+      }
+      setModalVisible(false);
+    } catch (e) {
+      Alert.alert('Save Failed', e.message || 'Could not save address.');
     }
-    setModalVisible(false);
   }
 
   function handleDelete(addr) {

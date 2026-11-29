@@ -22,8 +22,9 @@ export function getSlotRecommendations({
   slotAvailability = {},
   existingBookings = [],
   currentParcelId = null,
+  slots = TIME_SLOTS,
 }) {
-  if (!dateKey) {
+  if (!dateKey || !slots.length) {
     return { recommended: null, alternatives: [] };
   }
 
@@ -38,7 +39,7 @@ export function getSlotRecommendations({
 
   const scored = [];
 
-  for (const slot of TIME_SLOTS) {
+  for (const slot of slots) {
     const remaining = slotAvailability[slot.id] ?? slot.capacity;
     if (remaining <= 0) continue; // skip full/unavailable slots
 
@@ -77,7 +78,7 @@ export function getSlotRecommendations({
     }
 
     // Rule 4: Slight preference for earlier slots on tie
-    const indexBonus = (TIME_SLOTS.length - TIME_SLOTS.indexOf(slot)) * 2;
+    const indexBonus = (slots.length - slots.indexOf(slot)) * 2;
     score += indexBonus;
 
     const reasonText =

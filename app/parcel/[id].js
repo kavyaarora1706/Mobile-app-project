@@ -22,7 +22,6 @@ import DeliveryTimeline from '../../components/DeliveryTimeline';
 import PrimaryButton from '../../components/PrimaryButton';
 import SecondaryButton from '../../components/SecondaryButton';
 import { Colors, Typography, Spacing, Radius, Shadows } from '../../constants/theme';
-import { findParcelById } from '../../data/mockParcels';
 import { useBooking } from '../../context/BookingContext';
 import { useAppData } from '../../context/AppDataContext';
 import { formatDate } from '../../utils/formatters';
@@ -54,8 +53,8 @@ function Card({ title, children, style }) {
 
 export default function ParcelDetailScreen() {
   const { id } = useLocalSearchParams();
-  const { getMergedParcel, getBookingForParcel, cancelBooking } = useBooking();
-  const { addNotification } = useAppData();
+  const { findParcelById, getMergedParcel, getBookingForParcel, cancelBooking } = useBooking();
+  const { refreshNotifications } = useAppData();
   const rawParcel = findParcelById(id);
   const parcel = getMergedParcel(rawParcel);
   const booking = getBookingForParcel(id);
@@ -100,15 +99,10 @@ export default function ParcelDetailScreen() {
         {
           text: 'Cancel Booking',
           style: 'destructive',
-          onPress: () => {
-            const res = cancelBooking(parcel.id);
+          onPress: async () => {
+            const res = await cancelBooking(parcel.id);
             if (res.success) {
-              addNotification({
-                type: 'booking_cancelled',
-                title: 'Booking Cancelled',
-                message: `Delivery slot ${res.bookingRef} for ${parcel.description} (${parcel.trackingNumber}) was cancelled.`,
-                parcelId: parcel.id,
-              });
+              await refreshNotifications();
               Alert.alert(
                 'Booking Cancelled',
                 `Booking ${res.bookingRef} has been cancelled and your reserved slot has been released.`

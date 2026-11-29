@@ -69,6 +69,8 @@ export default function SignupScreen() {
 
     if (!result.success) {
       setErrors({ general: result.error });
+    } else if (result.requiresConfirmation) {
+      router.replace('/(auth)/login');
     }
     // On success the navigation guard redirects automatically
   }

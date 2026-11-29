@@ -16,7 +16,6 @@ import SectionHeader from '../../components/SectionHeader';
 import ParcelCard from '../../components/ParcelCard';
 import SearchBar from '../../components/SearchBar';
 import { Colors, Typography, Spacing, Radius, Shadows } from '../../constants/theme';
-import { mockParcels, getParcelStats } from '../../data/mockParcels';
 import { useAuth } from '../../context/AuthContext';
 import { useBooking } from '../../context/BookingContext';
 import { useAppData } from '../../context/AppDataContext';
@@ -38,10 +37,10 @@ const QUICK_ACTIONS = [
 
 export default function HomeScreen() {
   const { user } = useAuth();
-  const { getMergedParcel } = useBooking();
+  const { parcels, getMergedParcel, getParcelStats } = useBooking();
   const { unreadCount } = useAppData();
   const firstName = user?.name?.split(' ')[0] ?? 'there';
-  const mergedParcels = mockParcels.map(getMergedParcel);
+  const mergedParcels = parcels.map(getMergedParcel);
   const stats = getParcelStats();
   const [trackQuery, setTrackQuery] = useState('');
 

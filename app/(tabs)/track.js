@@ -18,22 +18,13 @@ import StatusBadge from '../../components/StatusBadge';
 import DeliveryTimeline from '../../components/DeliveryTimeline';
 import PrimaryButton from '../../components/PrimaryButton';
 import { Colors, Typography, Spacing, Radius, Shadows } from '../../constants/theme';
-import { findParcelByTracking } from '../../data/mockParcels';
 import { useBooking } from '../../context/BookingContext';
 import { formatDate } from '../../utils/formatters';
 
-// ── Quick suggestions (shown before first search) ─────────────────────────────
-const SUGGESTIONS = [
-  'AMZ1234567890',
-  'FK9876543210',
-  'MYN5432167890',
-  'NKA8821093456',
-  'AJO3390128746',
-];
-
 export default function TrackScreen() {
   const { q } = useLocalSearchParams();           // passed from home search bar
-  const { getMergedParcel } = useBooking();
+  const { parcels, findParcelByTracking, getMergedParcel } = useBooking();
+  const suggestions = parcels.map((p) => p.trackingNumber);
   const [query, setQuery]       = useState(q ?? '');
   const [result, setResult]     = useState(null);  // found parcel
   const [notFound, setNotFound] = useState(false);
@@ -107,7 +98,7 @@ export default function TrackScreen() {
           <View style={styles.suggestions}>
             <Text style={styles.suggestionsLabel}>Try a demo ID:</Text>
             <View style={styles.suggestionsRow}>
-              {SUGGESTIONS.map((id) => (
+              {suggestions.map((id) => (
                 <TouchableOpacity
                   key={id}
                   style={styles.suggestionChip}

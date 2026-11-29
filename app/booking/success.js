@@ -8,13 +8,14 @@ import ScreenContainer from '../../components/ScreenContainer';
 import PrimaryButton from '../../components/PrimaryButton';
 import SecondaryButton from '../../components/SecondaryButton';
 import { Colors, Typography, Spacing, Radius, Shadows } from '../../constants/theme';
-import { findParcelById } from '../../data/mockParcels';
+import { useBooking } from '../../context/BookingContext';
 import { formatDate } from '../../utils/formatters';
 
 export default function BookingSuccessScreen() {
   const { bookingRef, parcelId, date, slotLabel, slotCategory, isReschedule } =
     useLocalSearchParams();
 
+  const { findParcelById } = useBooking();
   const parcel = findParcelById(parcelId);
   const rescheduled = isReschedule === '1';
 
