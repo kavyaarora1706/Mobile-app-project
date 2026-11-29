@@ -1,36 +1,58 @@
 // app/(tabs)/index.js
-// Home tab — main dashboard screen.
+// Home dashboard — greeting, stats, active delivery, quick actions, recent parcels.
 
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
-import { Bell, Package } from 'lucide-react-native';
+import { useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+} from 'react-native';
 import { router } from 'expo-router';
+import { Bell, Package, MapPin, CalendarClock, RefreshCw } from 'lucide-react-native';
 import ScreenContainer from '../../components/ScreenContainer';
 import SectionHeader from '../../components/SectionHeader';
 import ParcelCard from '../../components/ParcelCard';
+import SearchBar from '../../components/SearchBar';
 import { Colors, Typography, Spacing, Radius, Shadows } from '../../constants/theme';
-import { mockParcels } from '../../data/mockParcels';
+import { mockParcels, getParcelStats } from '../../data/mockParcels';
 import { useAuth } from '../../context/AuthContext';
 
 function getGreeting() {
-  const hour = new Date().getHours();
-  if (hour < 12) return 'Good morning';
-  if (hour < 17) return 'Good afternoon';
+  const h = new Date().getHours();
+  if (h < 12) return 'Good morning';
+  if (h < 17) return 'Good afternoon';
   return 'Good evening';
 }
+
+// Quick action config
+const QUICK_ACTIONS = [
+  { label: 'Track',       Icon: MapPin,        route: '/(tabs)/track'         },
+  { label: 'My Parcels',  Icon: Package,       route: '/(tabs)/parcels'       },
+  { label: 'Schedule',    Icon: CalendarClock, route: '/(tabs)/parcels'       },
+  { label: 'Reschedule',  Icon: RefreshCw,     route: '/(tabs)/parcels'       },
+];
 
 export default function HomeScreen() {
   const { user } = useAuth();
   const firstName = user?.name?.split(' ')[0] ?? 'there';
-  const recentParcels = mockParcels.slice(0, 2);
+  const stats = getParcelStats();
+  const [trackQuery, setTrackQuery] = useState('');
 
   const outForDelivery = mockParcels.find((p) => p.status === 'Out for Delivery');
+  const recentParcels  = mockParcels.slice(0, 3);
+
+  function handleTrackSearch() {
+    if (trackQuery.trim()) {
+      router.push({ pathname: '/(tabs)/track', params: { q: trackQuery.trim() } });
+    }
+  }
 
   return (
     <ScreenContainer padded={false}>
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scroll}
-      >
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
+
         {/* ── Header ───────────────────────────────────── */}
         <View style={styles.header}>
           <View>
@@ -47,45 +69,79 @@ export default function HomeScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* ── Summary card ─────────────────────────────── */}
-        <View style={styles.summaryCard}>
-          <View style={styles.summaryItem}>
-            <Text style={styles.summaryValue}>{mockParcels.length}</Text>
-            <Text style={styles.summaryLabel}>Total</Text>
-          </View>
-          <View style={styles.summaryDivider} />
-          <View style={styles.summaryItem}>
-            <Text style={styles.summaryValue}>1</Text>
-            <Text style={styles.summaryLabel}>Arriving Today</Text>
-          </View>
-          <View style={styles.summaryDivider} />
-          <View style={styles.summaryItem}>
-            <Text style={styles.summaryValue}>1</Text>
-            <Text style={styles.summaryLabel}>Pending Slot</Text>
-          </View>
+        {/* ── Tracking search bar ───────────────────────── */}
+        <View style={styles.searchRow}>
+          <SearchBar
+            value={trackQuery}
+            onChangeText={setTrackQuery}
+            placeholder="Enter tracking ID…"
+            onSubmit={handleTrackSearch}
+            style={styles.searchBar}
+          />
+          <TouchableOpacity
+            style={styles.searchBtn}
+            onPress={handleTrackSearch}
+            activeOpacity={0.85}
+          >
+            <MapPin size={18} color={Colors.white} />
+          </TouchableOpacity>
         </View>
 
-        {/* ── Active delivery banner ────────────────────── */}
+        {/* ── Stats row ─────────────────────────────────── */}
+        <View style={styles.statsRow}>
+          <StatCard label="Active" value={stats.active} accent />
+          <StatCard label="Arriving" value={stats.today} />
+          <StatCard label="Delivered" value={stats.delivered} />
+          <StatCard label="Total" value={stats.total} />
+        </View>
+
+        {/* ── Active delivery card ──────────────────────── */}
         {outForDelivery && (
           <TouchableOpacity
             style={styles.activeBanner}
             activeOpacity={0.88}
-            onPress={() => router.push('/(tabs)/track')}
+            onPress={() => router.push(`/parcel/${outForDelivery.id}`)}
           >
             <View style={styles.activeBannerLeft}>
-              <Package size={20} color={Colors.white} />
+              <Package size={22} color={Colors.white} />
             </View>
             <View style={styles.activeBannerText}>
-              <Text style={styles.activeBannerTitle}>Out for delivery</Text>
-              <Text style={styles.activeBannerSub} numberOfLines={1}>
-                {outForDelivery.description} · {outForDelivery.trackingNumber}
+              <Text style={styles.activeBannerLabel}>Out for delivery today</Text>
+              <Text style={styles.activeBannerTitle} numberOfLines={1}>
+                {outForDelivery.description}
+              </Text>
+              <Text style={styles.activeBannerSub}>
+                {outForDelivery.trackingNumber}
+                {outForDelivery.scheduledSlot
+                  ? ` · ${outForDelivery.scheduledSlot.time}`
+                  : ''}
               </Text>
             </View>
             <View style={styles.activeBadge}>
-              <Text style={styles.activeBadgeText}>Today</Text>
+              <Text style={styles.activeBadgeText}>Track →</Text>
             </View>
           </TouchableOpacity>
         )}
+
+        {/* ── Quick actions ─────────────────────────────── */}
+        <View style={styles.section}>
+          <SectionHeader title="Quick Actions" />
+          <View style={styles.actionsGrid}>
+            {QUICK_ACTIONS.map(({ label, Icon, route }) => (
+              <TouchableOpacity
+                key={label}
+                style={styles.actionCard}
+                onPress={() => router.push(route)}
+                activeOpacity={0.82}
+              >
+                <View style={styles.actionIconBox}>
+                  <Icon size={20} color={Colors.primary} />
+                </View>
+                <Text style={styles.actionLabel}>{label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
 
         {/* ── Recent parcels ────────────────────────────── */}
         <View style={styles.section}>
@@ -95,24 +151,39 @@ export default function HomeScreen() {
             onActionPress={() => router.push('/(tabs)/parcels')}
           />
           {recentParcels.map((parcel) => (
-            <ParcelCard key={parcel.id} parcel={parcel} onPress={() => {}} />
+            <ParcelCard
+              key={parcel.id}
+              parcel={parcel}
+              onPress={() => router.push(`/parcel/${parcel.id}`)}
+            />
           ))}
         </View>
+
       </ScrollView>
     </ScreenContainer>
   );
 }
 
-const styles = StyleSheet.create({
-  scroll: { paddingBottom: Spacing.xxl },
+function StatCard({ label, value, accent }) {
+  return (
+    <View style={[styles.statCard, accent && styles.statCardAccent]}>
+      <Text style={[styles.statValue, accent && styles.statValueAccent]}>{value}</Text>
+      <Text style={[styles.statLabel, accent && styles.statLabelAccent]}>{label}</Text>
+    </View>
+  );
+}
 
+const styles = StyleSheet.create({
+  scroll: { paddingBottom: Spacing.xxxl },
+
+  // ── Header ─────────────────────────────────────────────────────────────────
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: Spacing.md,
     paddingTop: Spacing.md,
-    paddingBottom: Spacing.lg,
+    paddingBottom: Spacing.sm,
   },
   greeting: {
     fontSize: Typography.fontSizeSM,
@@ -149,37 +220,66 @@ const styles = StyleSheet.create({
     borderColor: Colors.surface,
   },
 
-  summaryCard: {
-    marginHorizontal: Spacing.md,
-    backgroundColor: Colors.surface,
+  // ── Search ─────────────────────────────────────────────────────────────────
+  searchRow: {
+    flexDirection: 'row',
+    paddingHorizontal: Spacing.md,
+    gap: Spacing.sm,
+    marginTop: Spacing.md,
+    marginBottom: Spacing.md,
+  },
+  searchBar: {
+    flex: 1,
+  },
+  searchBtn: {
+    width: 48,
+    height: 48,
     borderRadius: Radius.lg,
+    backgroundColor: Colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...Shadows.sm,
+    shadowColor: Colors.primary,
+    shadowOpacity: 0.3,
+  },
+
+  // ── Stats ──────────────────────────────────────────────────────────────────
+  statsRow: {
+    flexDirection: 'row',
+    paddingHorizontal: Spacing.md,
+    gap: Spacing.sm,
+    marginBottom: Spacing.md,
+  },
+  statCard: {
+    flex: 1,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.md,
+    paddingVertical: Spacing.md,
+    alignItems: 'center',
     borderWidth: 1,
     borderColor: Colors.border,
-    flexDirection: 'row',
-    paddingVertical: Spacing.md,
-    marginBottom: Spacing.md,
-    ...Shadows.sm,
+    ...Shadows.xs,
   },
-  summaryItem: { flex: 1, alignItems: 'center' },
-  summaryValue: {
+  statCardAccent: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  statValue: {
     fontSize: Typography.fontSizeXXL,
     fontWeight: Typography.fontWeightBold,
     color: Colors.textPrimary,
     letterSpacing: -0.5,
   },
-  summaryLabel: {
+  statValueAccent: { color: Colors.white },
+  statLabel: {
     fontSize: Typography.fontSizeXS,
     color: Colors.textSecondary,
     fontWeight: Typography.fontWeightMedium,
     marginTop: 2,
-    textAlign: 'center',
   },
-  summaryDivider: {
-    width: 1,
-    backgroundColor: Colors.border,
-    marginVertical: Spacing.xs,
-  },
+  statLabelAccent: { color: 'rgba(255,255,255,0.8)' },
 
+  // ── Active banner ──────────────────────────────────────────────────────────
   activeBanner: {
     marginHorizontal: Spacing.md,
     backgroundColor: Colors.primary,
@@ -194,8 +294,8 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.3,
   },
   activeBannerLeft: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     borderRadius: Radius.md,
     backgroundColor: 'rgba(255,255,255,0.18)',
     alignItems: 'center',
@@ -203,6 +303,12 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   activeBannerText: { flex: 1 },
+  activeBannerLabel: {
+    fontSize: Typography.fontSizeXS,
+    color: 'rgba(255,255,255,0.75)',
+    fontWeight: Typography.fontWeightMedium,
+    marginBottom: 2,
+  },
   activeBannerTitle: {
     fontSize: Typography.fontSizeMD,
     fontWeight: Typography.fontWeightSemiBold,
@@ -211,19 +317,54 @@ const styles = StyleSheet.create({
   },
   activeBannerSub: {
     fontSize: Typography.fontSizeXS,
-    color: 'rgba(255,255,255,0.75)',
+    color: 'rgba(255,255,255,0.65)',
   },
   activeBadge: {
     backgroundColor: 'rgba(255,255,255,0.22)',
     borderRadius: Radius.full,
-    paddingVertical: 4,
+    paddingVertical: 5,
     paddingHorizontal: Spacing.sm,
   },
   activeBadgeText: {
     fontSize: Typography.fontSizeXS,
-    fontWeight: Typography.fontWeightSemiBold,
+    fontWeight: Typography.fontWeightBold,
     color: Colors.white,
   },
 
-  section: { paddingHorizontal: Spacing.md },
+  // ── Sections ───────────────────────────────────────────────────────────────
+  section: {
+    paddingHorizontal: Spacing.md,
+    marginBottom: Spacing.md,
+  },
+
+  // ── Quick actions ──────────────────────────────────────────────────────────
+  actionsGrid: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+  },
+  actionCard: {
+    flex: 1,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
+    paddingVertical: Spacing.md,
+    alignItems: 'center',
+    gap: Spacing.xs,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    ...Shadows.xs,
+  },
+  actionIconBox: {
+    width: 40,
+    height: 40,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionLabel: {
+    fontSize: Typography.fontSizeXS,
+    fontWeight: Typography.fontWeightSemiBold,
+    color: Colors.textPrimary,
+    textAlign: 'center',
+  },
 });
