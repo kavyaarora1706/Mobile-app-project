@@ -19,6 +19,7 @@ import DeliveryTimeline from '../../components/DeliveryTimeline';
 import PrimaryButton from '../../components/PrimaryButton';
 import { Colors, Typography, Spacing, Radius, Shadows } from '../../constants/theme';
 import { findParcelByTracking } from '../../data/mockParcels';
+import { useBooking } from '../../context/BookingContext';
 import { formatDate } from '../../utils/formatters';
 
 // ── Quick suggestions (shown before first search) ─────────────────────────────
@@ -32,6 +33,7 @@ const SUGGESTIONS = [
 
 export default function TrackScreen() {
   const { q } = useLocalSearchParams();           // passed from home search bar
+  const { getMergedParcel } = useBooking();
   const [query, setQuery]       = useState(q ?? '');
   const [result, setResult]     = useState(null);  // found parcel
   const [notFound, setNotFound] = useState(false);
@@ -54,7 +56,7 @@ export default function TrackScreen() {
 
     const found = findParcelByTracking(term);
     if (found) {
-      setResult(found);
+      setResult(getMergedParcel(found));
       setNotFound(false);
     } else {
       setResult(null);

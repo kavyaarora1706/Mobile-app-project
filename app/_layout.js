@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { AuthProvider, useAuth } from '../context/AuthContext';
+import { BookingProvider } from '../context/BookingContext';
 
 function NavigationGuard() {
   const { user, loading } = useAuth();
@@ -28,17 +29,27 @@ function NavigationGuard() {
 export default function RootLayout() {
   return (
     <AuthProvider>
-      <StatusBar style="dark" />
-      <NavigationGuard />
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="(auth)" />
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="index" />
-        <Stack.Screen
-          name="parcel/[id]"
-          options={{ presentation: 'card', animation: 'slide_from_right' }}
-        />
-      </Stack>
+      <BookingProvider>
+        <StatusBar style="dark" />
+        <NavigationGuard />
+        <Stack screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="(auth)" />
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="index" />
+          <Stack.Screen
+            name="parcel/[id]"
+            options={{ presentation: 'card', animation: 'slide_from_right' }}
+          />
+          <Stack.Screen
+            name="booking/[parcelId]"
+            options={{ presentation: 'card', animation: 'slide_from_right' }}
+          />
+          <Stack.Screen
+            name="booking/success"
+            options={{ presentation: 'card', animation: 'fade' }}
+          />
+        </Stack>
+      </BookingProvider>
     </AuthProvider>
   );
 }

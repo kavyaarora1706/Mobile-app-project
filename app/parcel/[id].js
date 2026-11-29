@@ -23,6 +23,7 @@ import PrimaryButton from '../../components/PrimaryButton';
 import SecondaryButton from '../../components/SecondaryButton';
 import { Colors, Typography, Spacing, Radius, Shadows } from '../../constants/theme';
 import { findParcelById } from '../../data/mockParcels';
+import { useBooking } from '../../context/BookingContext';
 import { formatDate } from '../../utils/formatters';
 
 // ─── Info row helper ──────────────────────────────────────────────────────────
@@ -52,7 +53,10 @@ function Card({ title, children, style }) {
 
 export default function ParcelDetailScreen() {
   const { id } = useLocalSearchParams();
-  const parcel  = findParcelById(id);
+  const { getMergedParcel, getBookingForParcel } = useBooking();
+  const rawParcel = findParcelById(id);
+  const parcel = getMergedParcel(rawParcel);
+  const booking = getBookingForParcel(id);
 
   if (!parcel) {
     return (
@@ -75,19 +79,11 @@ export default function ParcelDetailScreen() {
   const isDelivered = parcel.status === 'Delivered';
 
   function handleSchedule() {
-    Alert.alert(
-      'Book Delivery Slot',
-      'Slot booking will be available in the next update.',
-      [{ text: 'OK' }]
-    );
+    router.push(`/booking/${parcel.id}`);
   }
 
   function handleReschedule() {
-    Alert.alert(
-      'Reschedule Delivery',
-      'Rescheduling will be available in the next update.',
-      [{ text: 'OK' }]
-    );
+    router.push(`/booking/${parcel.id}?mode=reschedule`);
   }
 
   return (
@@ -158,9 +154,14 @@ export default function ParcelDetailScreen() {
                   <Text style={styles.slotLabel}>Delivery Slot</Text>
                   <Text style={[styles.slotValue, !hasSlot && styles.slotValueEmpty]}>
                     {hasSlot
-                      ? `${parcel.scheduledSlot.label} · ${parcel.scheduledSlot.time}`
+                      ? `${parcel.scheduledSlot.label} · ${parcel.scheduledSlot.time}${
+                          parcel.scheduledSlot.date ? ` (${formatDate(parcel.scheduledSlot.date)})` : ''
+                        }`
                       : 'No slot booked yet'}
                   </Text>
+                  {booking && (
+                    <Text style={styles.slotRef}>Ref: {booking.id}</Text>
+                  )}
                 </View>
               </View>
               {hasSlot && (
@@ -357,6 +358,12 @@ const styles = StyleSheet.create({
   slotValueEmpty: {
     color: Colors.textMuted,
     fontWeight: Typography.fontWeightRegular,
+  },
+  slotRef: {
+    fontSize: Typography.fontSizeXS,
+    color: Colors.primaryDark,
+    fontWeight: Typography.fontWeightSemiBold,
+    marginTop: 2,
   },
 
   // ── Actions ────────────────────────────────────────────────────────────────

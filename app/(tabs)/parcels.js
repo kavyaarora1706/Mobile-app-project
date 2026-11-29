@@ -16,6 +16,7 @@ import ParcelCard from '../../components/ParcelCard';
 import SearchBar from '../../components/SearchBar';
 import { Colors, Typography, Spacing, Radius, Shadows } from '../../constants/theme';
 import { mockParcels } from '../../data/mockParcels';
+import { useBooking } from '../../context/BookingContext';
 
 const FILTERS = ['All', 'In Transit', 'Out for Delivery', 'Delivered'];
 
@@ -38,11 +39,17 @@ function EmptyState({ query, filter }) {
 }
 
 export default function ParcelsScreen() {
+  const { getMergedParcel } = useBooking();
   const [search, setSearch] = useState('');
   const [activeFilter, setActiveFilter] = useState('All');
 
+  const mergedParcels = useMemo(
+    () => mockParcels.map(getMergedParcel),
+    [getMergedParcel]
+  );
+
   const filtered = useMemo(() => {
-    let list = mockParcels;
+    let list = mergedParcels;
 
     if (activeFilter !== 'All') {
       list = list.filter((p) => p.status === activeFilter);
@@ -60,7 +67,7 @@ export default function ParcelsScreen() {
     }
 
     return list;
-  }, [search, activeFilter]);
+  }, [search, activeFilter, mergedParcels]);
 
   return (
     <ScreenContainer padded={false} style={styles.screen}>

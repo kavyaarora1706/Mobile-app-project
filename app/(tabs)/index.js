@@ -18,6 +18,7 @@ import SearchBar from '../../components/SearchBar';
 import { Colors, Typography, Spacing, Radius, Shadows } from '../../constants/theme';
 import { mockParcels, getParcelStats } from '../../data/mockParcels';
 import { useAuth } from '../../context/AuthContext';
+import { useBooking } from '../../context/BookingContext';
 
 function getGreeting() {
   const h = new Date().getHours();
@@ -36,12 +37,14 @@ const QUICK_ACTIONS = [
 
 export default function HomeScreen() {
   const { user } = useAuth();
+  const { getMergedParcel } = useBooking();
   const firstName = user?.name?.split(' ')[0] ?? 'there';
+  const mergedParcels = mockParcels.map(getMergedParcel);
   const stats = getParcelStats();
   const [trackQuery, setTrackQuery] = useState('');
 
-  const outForDelivery = mockParcels.find((p) => p.status === 'Out for Delivery');
-  const recentParcels  = mockParcels.slice(0, 3);
+  const outForDelivery = mergedParcels.find((p) => p.status === 'Out for Delivery');
+  const recentParcels  = mergedParcels.slice(0, 3);
 
   function handleTrackSearch() {
     if (trackQuery.trim()) {
